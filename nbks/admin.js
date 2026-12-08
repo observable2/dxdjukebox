@@ -17,6 +17,9 @@ export function mountAdmin(root, repo, html, renderMarkdown) {
     slot: {itemId: "", days: [], start: "09:00", end: "10:00", weeks: 1, from: todayISO()},   // the slot form, kept between redraws
     search: "",                        // items-table filter text, kept between redraws
     rotMinutes: 10,                    // the rotation's slot length, kept between redraws
+    messages: [],                      // contact form messages, newest first (only loaded when signed in)
+    messagesError: "",                 // why they could not be loaded, if so (kept apart so the rest of the page still works)
+    messagesOpen: true,                // whether the message list is expanded, kept between redraws
     msg: ""
   };
 
@@ -29,6 +32,13 @@ export function mountAdmin(root, repo, html, renderMarkdown) {
       }
       st.screenRef = st.data.screen.number; st.msg = "";
     } catch (e) { st.msg = e.message; }
+    // Messages can be read only when signed in. A failure here (e.g. the contact-form SQL has not been run yet) is shown in
+    // its own panel and never stops the rest of the page from loading.
+    st.messagesError = "";
+    if (ad.canWrite) {
+      try { st.messages = await repo.listMessages(); }
+      catch (e) { st.messages = []; st.messagesError = e.message; }
+    }
     render();
   }
   // Wraps an action: an error is shown at the top of the page instead of being lost.
@@ -39,7 +49,7 @@ export function mountAdmin(root, repo, html, renderMarkdown) {
     root.replaceChildren(
       ...(ad.canWrite ? [] : [signIn()]),
       html`<p class="admin-msg" style="color:crimson">${st.msg}</p>`,
-      ...[screensPanel(), itemsPanel(), rotationPanel(), schedulePanel(), pinPanel()].flatMap((p) => [p, html`<hr style="border:0;background:none;height:0;padding:0;border-top:2px solid #888;margin:20px 0">`]));
+      ...[screensPanel(), itemsPanel(), rotationPanel(), schedulePanel(), pinPanel(), messagesPanel()].flatMap((p) => [p, html`<hr style="border:0;background:none;height:0;padding:0;border-top:2px solid #888;margin:20px 0">`]));
   }
 
   function signIn() {
@@ -418,6 +428,30 @@ export function mountAdmin(root, repo, html, renderMarkdown) {
       ${pinned
         ? html`<p>Now showing: <b>${withSlug(pinned)}</b></p>`
         : html`<p style="color:#666">No item is being shown this way.</p>`}</section>`;
+  }
+
+  // Messages: what visitors sent through the contact form on the About page, newest first, each with a link to reply and a Delete
+  // button. Only the signed-in admin can read them (the database refuses anyone else), so signed out the panel just says so.
+  // What a visitor typed is untrusted: it is shown as plain text only (never as HTML or Markdown), and the address in the reply
+  // link is percent-encoded so a crafted address cannot add recipients or other mail headers.
+  function messagesPanel() {
+    const ro = !ad.canWrite, list = st.messages;
+    const replyTo = (m) => "mailto:" + encodeURIComponent(m.email).replace("%40", "@") + "?subject=" + encodeURIComponent("Re: your message to the DxD Jukebox");
+    const row = (m) => html`<div style="border-top:1px solid #888;padding:8px 0">
+      <div style="display:flex;justify-content:space-between;gap:1em">
+        <div style="overflow-wrap:anywhere"><b>${m.name || "(no name)"}</b> &lt;<a href=${replyTo(m)}>${m.email}</a>&gt; <small style="color:#666">${new Date(m.createdAt).toLocaleString()}</small></div>
+        <button disabled=${ro} onclick=${guard(async () => {
+          if (confirm("Delete the message from " + (m.name || m.email) + "?")) { await repo.deleteMessage(m.id); await refresh(); }
+        })}>Delete</button></div>
+      <div style="white-space:pre-wrap;overflow-wrap:anywhere;padding-top:4px">${m.message}</div></div>`;
+    if (ro) return html`<section><h3>Messages</h3><p style="color:#666">Sign in to read the messages sent through the contact form.</p></section>`;
+    if (st.messagesError) return html`<section><h3>Messages</h3><p style="color:crimson">The messages could not be loaded: ${st.messagesError}</p>
+      <p style="color:#666">If the contact-form block of schema.sql has not been run in Supabase yet, run it there.</p></section>`;
+    const box = html`<details style="margin-top:8px;margin-bottom:12px" open=${st.messagesOpen}><summary>Message list (${list.length})</summary>
+      ${list.length ? list.map(row) : html`<p style="color:#666">No messages yet.</p>`}</details>`;
+    box.ontoggle = () => { st.messagesOpen = box.open; };
+    return html`<section><h3>Messages (${list.length})</h3>
+      <p style="color:#666;margin:6px 0">Sent from the contact form on the About page, newest first. Click an address to reply by email. A message stays until you delete it.</p>${box}</section>`;
   }
 
   return refresh();

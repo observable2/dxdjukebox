@@ -47,6 +47,12 @@ export const ITEM_SLUG_PATTERN = "[a-z0-9]+";
 export const validItemSlug = (t) => new RegExp("^" + ITEM_SLUG_PATTERN + "$").test(t ?? "");
 export const slugify = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// Contact form messages (About page). The sender's email must look like an address, and the lengths are limited; both mirror
+// the checks on jukebox_messages in schema.sql.
+export const MESSAGE_MAX = {name: 100, email: 200, message: 5000};
+export const EMAIL_PATTERN = "[^@\\s]+@[^@\\s]+\\.[^@\\s]+";
+export const validEmail = (t) => new RegExp("^" + EMAIL_PATTERN + "$").test(t ?? "") && t.length <= MESSAGE_MAX.email;
+
 export const FIELDS = [
   {key:"title",label:"Title",required:true},
   {key:"slug",label:"Slug",pattern:ITEM_SLUG_PATTERN,placeholder:"blank = from title"},

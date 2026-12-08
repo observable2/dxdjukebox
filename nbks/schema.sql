@@ -95,6 +95,32 @@ end $$;
 revoke all on function studio_pin(uuid) from public;
 grant execute on function studio_pin(uuid) to anon, authenticated;
 
+-- Contact form on the About page (nbks/about.html). Anyone may send a message, but only through send_message(): anon has no
+-- grant on the table, so nothing else can write to it. The limits mirror lib.js (MESSAGE_MAX, EMAIL_PATTERN). The function also
+-- accepts at most 30 messages an hour in all, so a bot cannot fill the table. Only the signed-in admin can read or delete
+-- messages (Supabase -> Table Editor -> jukebox_messages). An existing database needs this block run once.
+create table jukebox_messages (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  name text check (char_length(name) <= 100),
+  email text not null check (char_length(email) <= 200 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  message text not null check (char_length(message) between 1 and 5000)
+);
+alter table jukebox_messages enable row level security;
+create policy "admin read messages" on jukebox_messages for select to authenticated using (true);
+create policy "admin delete messages" on jukebox_messages for delete to authenticated using (true);
+grant select, delete on jukebox_messages to authenticated;
+create or replace function send_message(p_name text, p_email text, p_message text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from jukebox_messages where created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'Too many messages right now';
+  end if;
+  insert into jukebox_messages (name, email, message) values (nullif(trim(p_name), ''), trim(p_email), trim(p_message));
+end $$;
+revoke all on function send_message(text, text, text) from public;
+grant execute on function send_message(text, text, text) to anon, authenticated;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- An EXISTING database (made before screens) needs this block instead of re-running the above. Run it once, as a whole.
 -- Every existing slot goes to a new screen 1 ("main"), and a current "Show now" item moves to it.

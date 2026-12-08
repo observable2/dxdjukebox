@@ -1,0 +1,223 @@
+<!doctype html>
+<notebook theme="stark">
+  <title>About the DxD Jukebox</title>
+  <script id="0" type="text/html" output="page">
+    <style>
+      #about {
+        /* rem, not em, so the heading (a different font size) lines up with the dd column */
+        --label-col: 9rem;
+        --label-gap: 16px;
+        /* Left edge of the first label's text ("what it is"), where the h2 heading starts. The labels are right-aligned, so that is
+           the label column's width less the width of that text (3.79rem, measured in small-caps italic Source Serif 4). Change it if
+           the label's words change. */
+        --heading-indent: calc(var(--label-col) - 3.79rem);
+        padding: 5vw;
+        padding-bottom: 8vw;
+        max-width: 720px;
+      }
+      #about dl {
+        display: grid;
+        grid-template-columns: var(--label-col) minmax(0, 1fr);
+        gap: 1.4em var(--label-gap);
+      }
+      #about dt {
+        text-align: right;
+        font-style: italic;
+        line-height: 1.25;
+        font-variant: small-caps;
+        color: #888;
+      }
+      #about dd {
+        margin: 0;
+        line-height: 1.4;
+        overflow-wrap: anywhere;   /* long addresses wrap instead of forcing horizontal scroll */
+      }
+      #about dd p { margin: 0 0 0.6em; }   /* bottom only: custom.tmpl forces margin-top:0 !important on everything */
+      #about dd > :last-child { margin-bottom: 0; }
+      /* the two addresses lead their rows, in the monospace face Titles uses for durations */
+      #about dd .address {
+        display: inline-block;
+        margin-bottom: 0.5em;
+        font-family: var(--monospace);
+        font-size: 0.85em;
+      }
+      /* the pages' names (screen, titles) are set in the monospace code face (size from the global code rule), bold */
+      #about dd code { font-weight: 700; }
+      /* link colors follow Titles: the theme's bright yellow inside white text, dim gold (#b39b2e) in dimmed rows */
+      #about dd .address, #about dd.quiet a { color: #b39b2e; }
+      #about dd.quiet { color: #888; }   /* the last row, dimmed as Titles dims its secondary fields */
+      /* the contact form: dark fields in the page's serif, labelled like the rows */
+      #contact-form { display: grid; gap: 1em; }
+      #contact-form label {
+        display: grid;
+        gap: 0.25em;   /* gap, not margin: custom.tmpl forces margin-top:0 !important on everything */
+        font-style: italic;
+        font-variant: small-caps;
+        line-height: 1.25;
+        color: #888;
+      }
+      #contact-form input, #contact-form textarea {
+        width: 100%;
+        padding: 0.4em 0.6em;
+        font-family: var(--serif);   /* not inherited from the label, which is italic small caps */
+        font-size: 1em;
+        font-style: normal;
+        font-variant: normal;
+        line-height: 1.4;
+        color: snow;
+        background: #111;
+        border: 1px solid #444;
+        border-radius: 3px;
+      }
+      #contact-form textarea { min-height: 8em; resize: vertical; }
+      #contact-form input:focus, #contact-form textarea:focus { outline: none; border-color: #b39b2e; }
+      #contact-form .trap { position: absolute; left: -9999px; }   /* a field only a script fills in, see the content cell */
+      #contact-form button {
+        justify-self: start;
+        padding: 0.3em 1.1em;
+        font-family: var(--serif);
+        font-size: 1em;
+        font-variant: small-caps;
+        font-style: italic;
+        color: snow;
+        background: transparent;
+        border: 1px solid #888;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+      #contact-form button:hover:not(:disabled) { border-color: #b39b2e; color: #b39b2e; }
+      #contact-form button:disabled { opacity: 0.5; cursor: default; }
+      #contact-status { min-height: 1.4em; color: #888; }
+      #heading {
+        margin-left: var(--heading-indent);
+        font-family: var(--serif);
+        font-weight: 500;
+        font-style: italic;
+        text-transform: uppercase;
+        /* The title is wider than the text column on a laptop, so it is sized by its own text rather than the column,
+           but never past the page's side padding (so it wraps on narrower windows). */
+        width: max-content;
+        max-width: calc(90vw - var(--heading-indent));
+        text-wrap: wrap;   /* the theme balances headings; fill each line instead, so "Cross-Disciplinary" stays with "Digital &" */
+      }
+      /* narrow screens: no room for a side label column, so each label sits above its value */
+      @media (max-width: 480px) {
+        #about {
+          --label-col: 0px;
+          --label-gap: 0px;
+          --heading-indent: 0px;   /* the labels sit above their text here, at the page's left edge, so the heading does too */
+        }
+        #about dl {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        #about dt {
+          text-align: left;
+          padding-top: 1.4em;   /* padding, not margin: custom.tmpl forces margin-top:0 !important on everything */
+        }
+        #about dt:first-child {
+          padding-top: 0;
+        }
+      }
+    </style>
+
+    <div id="about">
+      <h3 style="color: #666;margin-bottom: 2em;">DxD Jukebox &nbsp;•&nbsp; About</h3>
+      <h2 id="heading" style="margin-bottom: 2em;">Digital &amp; <span style="white-space: nowrap;">Cross-Disciplinary</span> Jukebox</h2>
+      <dl>
+        <dt>what it is</dt>
+        <dd>
+          <p>A pair of linked web pages for showing digital work. <code>screen</code> shows the work; <code>titles</code> says what it is. Together they make a self-captioning display for digitally delivered audiovisual content.</p>
+        </dd>
+
+        <dt>screen</dt>
+        <dd>
+          <a class="address" href="https://dxdj.programmatology.com/screen">dxdj.programmatology.com/screen</a>
+          <p>Shows one work at a time, filling the window with nothing else around it: a web app, an interactive piece or a looping video. It is made to be embedded in other pages or left running on a display, for example, in a theater lobby. The <code>screen</code>, however, is always running on the web so you can access it from anywhere.</p>
+        </dd>
+
+        <dt>titles</dt>
+        <dd>
+          <a class="address" href="https://dxdj.programmatology.com">dxdj.programmatology.com</a>
+          <p>Gives the title, authorship, date, notes and credits for whatever <code>screen</code> is showing right now, and follows <code>screen</code> as the work changes.</p>
+        </dd>
+
+        <dt>how it works</dt>
+        <dd>
+          <p>Each work is an item in a database: its details, and the web address of the work itself. By default the items take turns in a rotation, each for a set length of time. An administrator, who also sets up the rotation, can interrupt it by scheduling an item for a particular day and time, or can show one immediately and until further notice.</p>
+          <p>Both pages read the same schedule every few seconds, so they stay in step.</p>
+        </dd>
+
+        <dt>for viewers</dt>
+        <dd>
+          <p>If you are interested in something you see on the display, open <a href="https://dxdj.programmatology.com">dxdj.programmatology.com</a>, the address shown at the bottom right of the display, on your phone or laptop. You can leave it open: it updates itself when the work changes.</p>
+          <p>To see a work for yourself, open <a href="https://dxdj.programmatology.com/screen"><code>screen</code></a> in its own window, full screen if you can. Video plays with sound where your browser allows it, otherwise muted until you click or press a key; on phones it stays muted.</p>
+        </dd>
+
+        <dt>for contributors</dt>
+        <dd>
+          <p>The Jukebox is live and in trial use in the Literary Arts department theater lobby. A work can be shown if it has a web address that displays it on its own: a web app, an interactive page or a video file. It must open without signing in, allow itself to be embedded in another page (some sites refuse, and <code>screen</code> then shows blank), and run unattended, since there is not necessarily a keyboard or mouse at a <code>screen</code>.</p>
+          <p>Along with the address, a work needs a title, authorship and year. Notes, credits, a license and a duration are welcome too. To propose showing a work, get in touch with <a href="#contact">the administrator</a>.</p>
+        </dd>
+
+        <dt id="contact">get in touch</dt>
+        <dd>
+          <p>To propose a work, or to ask or report anything about the Jukebox. Your email address is used only to reply.</p>
+          <form id="contact-form">
+            <label>your name (optional)
+              <input name="sender" autocomplete="name" maxlength="100">
+            </label>
+            <label>your email
+              <input name="email" type="email" autocomplete="email" required maxlength="200">
+            </label>
+            <label>message
+              <textarea name="message" required maxlength="5000" rows="6"></textarea>
+            </label>
+            <label class="trap" aria-hidden="true">leave this empty
+              <input name="website" tabindex="-1" autocomplete="off">
+            </label>
+            <button type="submit">send</button>
+            <p id="contact-status" role="status"></p>
+          </form>
+        </dd>
+
+        <dt>the code</dt>
+        <dd class="quiet">
+          <p>Public at <a href="https://github.com/observable2/dxdjukebox">github.com/observable2/dxdjukebox</a>: a static site built with <a href="https://observablehq.com/notebook-kit/">Observable Notebook Kit</a>, with its data in Supabase. The README has the details.</p>
+        </dd>
+      </dl>
+    </div>
+  </script>
+  <script id="1" type="module">
+    import {repo} from "./config.js";
+
+    const form = page.querySelector("#contact-form");
+    const status = page.querySelector("#contact-status");
+    const send = form.querySelector("button");
+
+    function say(text, isError) {
+      status.textContent = text;
+      status.style.color = isError ? "crimson" : "";
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      // "website" is hidden from people, so only a script fills it in. Such a message is dropped, but shown as sent so the script learns nothing.
+      if (data.get("website")) { form.reset(); say("Thank you. Your message has been sent."); return; }
+      send.disabled = true;
+      say("Sending…");
+      try {
+        await repo.sendMessage({name: data.get("sender"), email: data.get("email"), message: data.get("message")});
+        form.reset();
+        say("Thank you. Your message has been sent.");
+      } catch (error) {
+        // Problems with what was typed are worded for the visitor; anything else (network, database) gets one plain apology. What was typed stays in the form.
+        if (error.code === "invalid") say(error.message, true);
+        else { console.error(error); say("Sorry, your message could not be sent just now. Please try again later.", true); }
+      } finally {
+        send.disabled = false;
+      }
+    });
+  </script>
+</notebook>

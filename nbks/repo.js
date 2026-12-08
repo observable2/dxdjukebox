@@ -1,5 +1,5 @@
 
-import {DURATION_TYPES, slugify, validItemSlug, validSlug, findScreen, validTime, validEnd, validDuration, validYear, validMonthDay, normalizeMonthDay, defaultDuration, findConflict, rotationSlots, validRotationMinutes, todayISO, DAYS} from "./lib.js";
+import {DURATION_TYPES, slugify, validItemSlug, validSlug, findScreen, validTime, validEnd, validDuration, validYear, validMonthDay, normalizeMonthDay, validEmail, MESSAGE_MAX, defaultDuration, findConflict, rotationSlots, validRotationMinutes, todayISO, DAYS} from "./lib.js";
 
 const nul = (v) => (v === "" || v === undefined ? null : v);
 const num = (v) => (v === "" || v === undefined || v === null ? null : Number(v));
@@ -29,7 +29,9 @@ const fromRow = {
   member: (r) => ({id: r.id, itemId: r.item_id, screenId: r.screen_id, rotation: !!r.rotation}),
   // pinnedItemId is read-only here: toRow.screen leaves it alone, so saving a screen never changes what is pinned
   screen: (r) => ({id: r.id, number: r.number, slug: r.slug, name: r.name ?? "", showTitlesLink: r.show_titles_link !== false, transitionMessage: r.transition_message ?? "", pinnedItemId: r.pinned_item_id ?? null}),
-  slot: (r) => ({id: r.id, screenId: r.screen_id, itemId: r.item_id, days: r.days, start: r.start_time, end: r.end_time, weeks: r.weeks, from: r.from_date, rotation: !!r.rotation})
+  slot: (r) => ({id: r.id, screenId: r.screen_id, itemId: r.item_id, days: r.days, start: r.start_time, end: r.end_time, weeks: r.weeks, from: r.from_date, rotation: !!r.rotation}),
+  // A contact form message (read-only: only the send_message database function writes them)
+  message: (r) => ({id: r.id, name: r.name ?? "", email: r.email, message: r.message, createdAt: r.created_at})
 };
 
 const filterOf = (where) => Object.entries(where).map(([k, v]) => k + "=eq." + v).join("&") || "id=not.is.null";
@@ -62,7 +64,7 @@ export function supabaseAdapter({url, anonKey}) {
       token = (await r.json()).access_token;
     },
     // where/not are {column: value}: only rows that match every "where" pair and none of the "not" pairs
-    list: (t, {where = {}, not = {}} = {}) => call(tbl(t) + "?select=*&order=" + (t === "item" ? "title" : t === "screen" ? "number" : t === "slot" ? "start_time" : "item_id")
+    list: (t, {where = {}, not = {}} = {}) => call(tbl(t) + "?select=*&order=" + (t === "item" ? "title" : t === "screen" ? "number" : t === "slot" ? "start_time" : t === "message" ? "created_at.desc" : "item_id")
       + Object.entries(where).map(([k, v]) => "&" + k + "=eq." + v).join("") + Object.entries(not).map(([k, v]) => "&" + k + "=neq." + v).join("")),
     async insert(t, row) { return (await call(tbl(t), {method: "POST", headers: {Prefer: "return=representation"}, body: JSON.stringify(row)}))[0]; },
     async update(t, id, row) {
@@ -83,7 +85,7 @@ export function localAdapter(key = "dxd-jukebox-dev") {
   const write = (d) => localStorage.setItem(key, JSON.stringify(d));
   const read = () => {
     let d; try { d = JSON.parse(localStorage.getItem(key)); } catch { d = null; }
-    d = {item: [], slot: [], screen: [], member: [], ...d};
+    d = {item: [], slot: [], screen: [], member: [], message: [], ...d};
     if (!d.screen.length) {   // first run, or data saved before screens existed: one default screen takes every existing slot
       const s = {id: crypto.randomUUID(), number: 1, slug: "main", name: "Main", show_titles_link: true, pinned_item_id: null};
       d.screen.push(s);
@@ -102,8 +104,16 @@ export function localAdapter(key = "dxd-jukebox-dev") {
     async insertMany(t, rows) { const d = read(); d[t].push(...rows.map((r) => ({id: crypto.randomUUID(), ...r}))); write(d); },
     async removeAll(t, where = {}) { const d = read(); d[t] = d[t].filter((x) => !Object.entries(where).every(([k, v]) => x[k] === v)); write(d); },
     async updateAll(t, row, where = {}) { const d = read(); d[t] = d[t].map((x) => Object.entries(where).every(([k, v]) => x[k] === v) ? {...x, ...row} : x); write(d); },
-    async rpc(name, {p_item}) {   // only studio_pin exists: pins an item of screen 2's rotation, as the database function does
-      const d = read(), s = d.screen.find((x) => x.number === 2);
+    // The two database functions (schema.sql): send_message stores a contact form message, and studio_pin pins an item of
+    // screen 2's rotation
+    async rpc(name, args) {
+      if (name === "send_message") {
+        const d = read();
+        d.message.push({id: crypto.randomUUID(), created_at: new Date().toISOString(), name: args.p_name || null, email: args.p_email, message: args.p_message});
+        write(d);
+        return;
+      }
+      const {p_item} = args, d = read(), s = d.screen.find((x) => x.number === 2);
       if (!s) throw new Error("There is no screen 2");
       if (p_item && !d.slot.some((x) => x.screen_id === s.id && x.rotation && x.item_id === p_item)) throw new Error("That item is not in the studio rotation");
       s.pinned_item_id = p_item ?? null; write(d);
@@ -257,6 +267,23 @@ export function createRepo(adapter) {
     pinItem: (screenId, itemId) => adapter.update("screen", screenId, {pinned_item_id: itemId}),
     unpinItem: (screenId) => adapter.update("screen", screenId, {pinned_item_id: null}),
     // Public (no sign-in) control of screen 2 ("studio"): pins an item of its generated rotation, or null to clear the pin
-    studioPin: (itemId) => adapter.rpc("studio_pin", {p_item: itemId ?? null})
+    studioPin: (itemId) => adapter.rpc("studio_pin", {p_item: itemId ?? null}),
+    // Contact form (About page), open to anyone with no sign-in: a database function that only adds a row to jukebox_messages,
+    // which only the signed-in admin can read. The name is optional. A problem with what was typed is an Error with
+    // code "invalid" whose message is fit to show; anything else (network, database) is a plain error.
+    async sendMessage({name, email, message}) {
+      const n = str(name), e = str(email), m = str(message);
+      const invalid = (text) => Object.assign(new Error(text), {code: "invalid"});
+      if (!validEmail(e)) throw invalid("Please enter an email address to reply to.");
+      if (!m) throw invalid("Please write a message.");
+      if (n.length > MESSAGE_MAX.name || m.length > MESSAGE_MAX.message) throw invalid("That is too long: names are limited to " + MESSAGE_MAX.name + " characters and messages to " + MESSAGE_MAX.message + ".");
+      await adapter.rpc("send_message", {p_name: n, p_email: e, p_message: m});
+    },
+    // The Admin page's Messages panel: what visitors sent through that form, newest first. Reading and deleting need the
+    // admin sign-in (the database refuses anyone else).
+    async listMessages() {
+      return (await adapter.list("message")).map(fromRow.message).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    },
+    deleteMessage: (id) => adapter.remove("message", id)
   };
 }

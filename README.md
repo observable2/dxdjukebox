@@ -4,9 +4,9 @@ Two synchronized web pages driven by one schedule, plus an admin page that manag
 
 - **Screen** shows web content, made to be embedded elsewhere. A URL ending in a video file extension (`.mp4`, `.m4v`, `.webm`, `.mov`, `.ogv`), or in a bare format folder such as Brown Digital Repository's `.../MP4/`, is played in a looping, letterboxed (never cropped) `<video>` without controls; anything else goes in an iframe. On desktop the video tries to play with sound; on mobile it is muted (see Known limits).
 - **Titles** shows the full didactic metadata for exactly what the Screen is currently showing.
-- **Admin** manages the item database, the schedule and the rotation.
+- **Admin** manages the item database, the schedule and the rotation, and lists the messages sent through the About page's contact form.
 
-Titles is also the site's default/landing page: its file is `nbks/index.html` (there is no separate `titles.html` — the file was moved/renamed there), so visiting the site's root URL shows Titles directly, with no redirect involved.
+Titles is also the site's default/landing page: its file is `nbks/index.html`, so visiting the site's root URL shows Titles directly, with no redirect involved. `nbks/titles.html` is only a one-cell redirect to `index.html` (keeping any `?s=`, `?i=` and `#` part), so older `titles.html` links still work.
 
 It is built with [Observable Notebook Kit](https://observablehq.com/notebook-kit/) as a static site. The data lives in Supabase (hosted Postgres), because a static site has no server of its own.
 
@@ -19,8 +19,10 @@ dxdjukebox/
 ├─ README.md
 └─ nbks/
    ├─ index.html     Titles page (also the site's default/landing page, see above)
+   ├─ titles.html    redirects to index.html (for older links)
    ├─ screen.html    Screen page
    ├─ admin.html     Admin page
+   ├─ about.html     About page: a short explainer for viewers and contributors, with a contact form
    ├─ config.js      Supabase URL + anon key; creates `repo`
    ├─ lib.js         fields, validation, scheduling logic
    ├─ repo.js        storage adapters (Supabase, local) + createRepo
@@ -28,7 +30,7 @@ dxdjukebox/
    └─ schema.sql     Supabase tables and security policies
 ```
 
-The three pages never touch the database directly. They talk to `repo` (`load`, `saveItem`, `deleteItem`, `saveScreen`, `deleteScreen`, `addSlot`, `deleteSlot`, `generateRotation`, `clearRotation`, `resetRotationFlags`, `pinItem`, `unpinItem`), so the backend can be swapped without changing them.
+The three pages never touch the database directly. They talk to `repo` (`load`, `saveItem`, `deleteItem`, `saveScreen`, `deleteScreen`, `addSlot`, `deleteSlot`, `generateRotation`, `clearRotation`, `resetRotationFlags`, `pinItem`, `unpinItem`, `studioPin`, `sendMessage`), so the backend can be swapped without changing them.
 
 ## Setup
 
@@ -126,6 +128,15 @@ On Titles for screen 2 (`/?s=studio`) three small buttons at the bottom left, **
 - It needs a generated rotation for screen 2 (Admin > Rotation), or it says "No generated rotation to step through".
 - **Not done yet: auto-expiry.** A pin set this way stays until someone presses **schedule** (or an admin uses Stop showing / Reset to schedule), so a visitor who walks away leaves the screen on their choice. A "pinned until" time on `jukebox_screens`, honoured by `pickCurrent`, would let the schedule resume by itself after, say, ten minutes.
 - Anyone who has the page's public key can call the function directly, so a hostile visitor could keep stepping the studio rotation. It cannot do anything else.
+
+## Contact form
+
+The About page (`nbks/about.html`) has a contact form: name (optional), email and message. It calls `repo.sendMessage`, which calls the database function `send_message` (in `schema.sql`; an existing database needs that block run once in the Supabase SQL editor, which also creates the `jukebox_messages` table). Anyone can call the function, and it is the only way to add a message: `anon` has no grant on the table. Only the signed-in admin can read or delete messages. You read them in the **Messages** panel at the bottom of the Admin page (newest first; click an address to reply by email, **Delete** removes one), or in Supabase (Table Editor → `jukebox_messages`). Nothing emails you when one arrives, so look at the panel now and then. A message is shown as plain text only, never as HTML, and the reply link's address is percent-encoded, so a crafted address cannot add recipients or mail headers.
+
+- **Limits**, mirrored in `lib.js` (`MESSAGE_MAX`, `EMAIL_PATTERN`) and `schema.sql`: a name of up to 100 characters (optional), an email address that looks like one (up to 200), and a message of 1 to 5000.
+- **Spam:** the form has a field people never see, and a message with it filled in is dropped (the page still says it was sent). The function also accepts at most 30 messages an hour in all, so a flood cannot fill the table. During a flood a real message is refused too, and the visitor sees "could not be sent just now".
+- **Before the SQL has been run** (or if Supabase is down) the form says "Sorry, your message could not be sent just now. Please try again later." What was typed stays in the form.
+- With `config.js` left blank, messages go into the browser's `localStorage` (key `message`) like everything else.
 
 ## Customizing the Titles page
 

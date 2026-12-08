@@ -1,0 +1,11 @@
+<!doctype html>
+<notebook theme="stark">
+  <title>DxDJ Titles</title>
+
+  <!-- Titles lives at index.html (the site's landing page). This file only sends older titles.html links there. It carries over the
+       query string and hash, so ?s=2 or ?i=slug still pick the same screen or item, and uses replace() so the Back button does
+       not return to this page and bounce forward again. Nothing is shown: there is no content to flash before the redirect. -->
+  <script id="1" type="module">
+    location.replace("index.html" + location.search + location.hash);
+  </script>
+</notebook>

@@ -10,7 +10,7 @@ Titles is also the site's default/landing page: its file is `nbks/index.html`, s
 
 It is built with [Observable Notebook Kit](https://observablehq.com/notebook-kit/) as a static site. The data lives in Supabase (hosted Postgres), because a static site has no server of its own.
 
-*Version 2.2.0. Last updated 1 Nov 2026.*
+*Version 2.3.0. Last updated 8 Dec 2026.*
 
 ## Layout
 
